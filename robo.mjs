@@ -73,7 +73,7 @@ async function processar(v, tent) {
   await fn({ acao: 'robo_marcar', arquivo_id: v.id, nome: v.nome, tamanho: tam, status: 'processando', tentativas: tent + 1 });
   rmSync(DIR, { recursive: true, force: true }); mkdirSync(DIR, { recursive: true });
   const ent = `${DIR}/original`;
-  log('baixando', v.nome, Math.round(tam / 1048576) + ' MB');
+  log('baixando vídeo', Math.round(tam / 1048576) + ' MB'); // sem nome nem cliente: o registro deste projeto é público
   await baixar(v, ent);
   const info = sonda(ent);
   if (!info.menor) throw new Error('não consegui ler o vídeo');
@@ -87,7 +87,7 @@ async function processar(v, tent) {
     if (info.temAudio) args.push('-map', '0:a:0', '-c:a', 'aac', '-b:a', d.aud, '-ac', '2');
     args.push('-c:v', 'libx264', '-preset', 'veryfast', '-crf', String(d.crf), '-maxrate', d.max, '-bufsize', String(parseInt(d.max) * 2) + 'k', '-pix_fmt', 'yuv420p', '-g', '48', '-movflags', '+faststart', `${DIR}/${d.p}.mp4`);
   });
-  log('convertendo', v.nome, degraus.map(d => d.p + 'p').join(' '));
+  log('convertendo', degraus.map(d => d.p + 'p').join(' '));
   const c = spawnSync('ffmpeg', args, { encoding: 'utf8', maxBuffer: 1 << 26 });
   if (c.status !== 0) throw new Error('ffmpeg: ' + String(c.stderr || '').slice(-300));
   rmSync(ent, { force: true });
@@ -118,7 +118,7 @@ for (const v of fila) {
   const tent = feitos.get(v.id)?.tentativas || 0;
   if ((Number(v.tamanho) || 0) > MAXIMO) { await fn({ acao: 'robo_marcar', arquivo_id: v.id, nome: v.nome, tamanho: Number(v.tamanho), status: 'erro', erro: 'arquivo grande demais para o robô', tentativas: 3 }); continue; }
   try { await processar(v, tent); ok++; }
-  catch (e) { erro++; log('ERRO', v.nome, e.message); await fn({ acao: 'robo_marcar', arquivo_id: v.id, nome: v.nome, tamanho: Number(v.tamanho) || 0, status: 'erro', erro: String(e.message).slice(0, 500), tentativas: tent + 1 }).catch(() => {}); }
+  catch (e) { erro++; log('ERRO em um vídeo (detalhe salvo no VEORA OS)'); await fn({ acao: 'robo_marcar', arquivo_id: v.id, nome: v.nome, tamanho: Number(v.tamanho) || 0, status: 'erro', erro: String(e.message).slice(0, 500), tentativas: tent + 1 }).catch(() => {}); }
 }
 rmSync(DIR, { recursive: true, force: true });
 log('fim:', ok, 'prontos,', erro, 'com erro');
