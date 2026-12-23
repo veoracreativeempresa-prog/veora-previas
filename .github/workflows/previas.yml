@@ -1,0 +1,33 @@
+name: Previas dos videos
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+permissions:
+  id-token: write
+  contents: write
+concurrency:
+  group: previas
+  cancel-in-progress: false
+jobs:
+  previas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Instalar ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Liberar espaco em disco
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+      - name: Criar as previas
+        run: node robo.mjs
+      - name: Manter o robo ligado (GitHub desliga agendamentos de projetos parados por 60 dias)
+        if: github.event_name == 'schedule'
+        run: |
+          if [ "$(date -u +%d)" = "01" ] && [ "$(date -u +%H)" = "03" ]; then
+            git config user.name "robo-veora" && git config user.email "robo@veoracreative.com.br"
+            date -u > ultimo-sinal.txt && git add ultimo-sinal.txt && git commit -m "sinal mensal" && git push
+          fi
