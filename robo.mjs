@@ -63,6 +63,8 @@ function sonda(arq) {
 }
 
 const ESCADA = [
+  { p: 144, crf: 30, max: '250k', aud: '48k' },
+  { p: 240, crf: 29, max: '500k', aud: '64k' },
   { p: 480, crf: 27, max: '1400k', aud: '96k' },
   { p: 720, crf: 25, max: '2800k', aud: '128k' },
   { p: 1080, crf: 23, max: '5000k', aud: '128k' },
@@ -78,7 +80,7 @@ async function processar(v, tent) {
   const info = sonda(ent);
   if (!info.menor) throw new Error('não consegui ler o vídeo');
   // Só as qualidades até a do original; 1080p só quando o original é pesado (senão o original já serve)
-  const degraus = ESCADA.filter(d => d.p <= Math.max(480, info.menor) && (d.p < 1080 || tam > 150 * 1048576));
+  const degraus = ESCADA.filter(d => d.p <= Math.max(144, info.menor) && (d.p < 1080 || tam > 150 * 1048576));
   const n = degraus.length;
   const filtro = `[0:v]split=${n}${degraus.map((_, i) => `[s${i}]`).join('')};` + degraus.map((d, i) => `[s${i}]scale='if(gte(iw,ih),-2,${d.p})':'if(gte(iw,ih),${d.p},-2)'[o${i}]`).join(';');
   const args = ['-y', '-v', 'error', '-i', ent, '-filter_complex', filtro];
