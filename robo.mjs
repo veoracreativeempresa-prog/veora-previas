@@ -9,6 +9,7 @@ const INICIO = Date.now();
 const ORCAMENTO = 270 * 60 * 1000;          // para de pegar vídeo novo depois de 4h30
 const MINIMO = 20 * 1024 * 1024;            // vídeo menor que 20 MB já abre rápido sem prévia
 const MAXIMO = 11 * 1024 * 1024 * 1024;     // cabe no disco do GitHub
+const JANELA = 75 * 24 * 3600 * 1000;       // só vídeos dos últimos 75 dias (os que a equipe edita agora); os antigos não ocupam o Storage
 const DIR = '/tmp/previas';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
@@ -62,7 +63,6 @@ function sonda(arq) {
 }
 
 const ESCADA = [
-  { p: 360, crf: 28, max: '900k', aud: '80k' },
   { p: 480, crf: 27, max: '1400k', aud: '96k' },
   { p: 720, crf: 25, max: '2800k', aud: '128k' },
   { p: 1080, crf: 23, max: '5000k', aud: '128k' },
@@ -78,7 +78,7 @@ async function processar(v, tent) {
   const info = sonda(ent);
   if (!info.menor) throw new Error('não consegui ler o vídeo');
   // Só as qualidades até a do original; 1080p só quando o original é pesado (senão o original já serve)
-  const degraus = ESCADA.filter(d => d.p <= Math.max(360, info.menor) && (d.p < 1080 || tam > 150 * 1048576));
+  const degraus = ESCADA.filter(d => d.p <= Math.max(480, info.menor) && (d.p < 1080 || tam > 150 * 1048576));
   const n = degraus.length;
   const filtro = `[0:v]split=${n}${degraus.map((_, i) => `[s${i}]`).join('')};` + degraus.map((d, i) => `[s${i}]scale='if(gte(iw,ih),-2,${d.p})':'if(gte(iw,ih),${d.p},-2)'[o${i}]`).join(';');
   const args = ['-y', '-v', 'error', '-i', ent, '-filter_complex', filtro];
@@ -109,6 +109,7 @@ const feitos = new Map(ini.previas.map(p => [p.arquivo_id, p]));
 const todos = ini.videos;
 const fila = todos
   .filter(v => (Number(v.tamanho) || 0) >= MINIMO)
+  .filter(v => !v.alterado || Date.now() - new Date(v.alterado).getTime() < JANELA)
   .filter(v => { const p = feitos.get(v.id); return !p || (p.status !== 'pronto' && (p.tentativas || 0) < 3); })
   .sort((a, b) => String(b.alterado).localeCompare(String(a.alterado)));
 log(todos.length, 'vídeos no Drive,', fila.length, 'para fazer' + (ini.incompleto ? ' (lista parcial, o resto vem na próxima rodada)' : ''));
